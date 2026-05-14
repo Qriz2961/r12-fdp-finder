@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>R12 FDP Gas Station Finder v3 — LTFRB RFRO XII</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0c1f3d;--navy2:#163054;--amber:#d4900a;--amber2:#f0a820;--amber-pale:#fef7e6;
+  --green:#15803d;--green-bg:#dcfce7;--green-bd:#86efac;
+  --gray:#6b7280;--gray-lt:#f3f4f6;--gray-bd:#d1d5db;
+  --white:#fff;--surface:#f8f9fb;--text:#111827;--text2:#374151;--text3:#6b7280;
+  --radius:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:'Inter',sans-serif;font-size:14px;color:var(--text);background:var(--navy);}
+
+/* TOPBAR */
+.topbar{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;
+  padding:10px 16px;height:48px;flex-shrink:0;border-bottom:2px solid var(--amber2);}
+.tb-logo{background:var(--amber2);color:var(--navy);font-family:'JetBrains Mono',monospace;
+  font-size:8px;font-weight:700;padding:4px 6px;border-radius:5px;line-height:1.3;
+  text-align:center;white-space:nowrap;}
+.tb-div{width:1px;height:28px;background:rgba(255,255,255,.15);}
+.tb-title{font-size:14px;font-weight:700;}
+.tb-sub{font-size:11px;color:rgba(255,255,255,.5);margin-top:1px;}
+.tb-badge{margin-left:auto;background:var(--green);color:#fff;font-size:10px;font-weight:700;
+  padding:4px 10px;border-radius:20px;white-space:nowrap;}
+
+/* ROOT */
+.root{display:flex;flex-direction:column;height:calc(100vh - 48px);}
+.main{display:grid;grid-template-columns:290px 1fr 310px;flex:1;min-height:0;}
+
+/* LEFT PANEL */
+.filters{background:var(--white);border-right:1px solid var(--gray-bd);
+  overflow-y:auto;display:flex;flex-direction:column;}
+.filters::-webkit-scrollbar{width:3px;}
+.filters::-webkit-scrollbar-thumb{background:var(--gray-bd);border-radius:3px;}
+.fsec{padding:12px 14px;border-bottom:1px solid var(--gray-lt);}
+.fsec-ttl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--text3);margin-bottom:8px;display:flex;align-items:center;gap:5px;}
+.fsec-ttl svg{width:12px;height:12px;flex-shrink:0;}
+
+/* Stats */
+.stats3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;}
+.stat{background:var(--surface);border:1px solid var(--gray-bd);border-radius:var(--radius);
+  padding:8px 6px;text-align:center;}
+.stat-n{font-size:20px;font-weight:700;line-height:1;}
+.stat-l{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:var(--text3);margin-top:2px;}
+.ng{color:var(--green);}.nb{color:var(--gray);}.na{color:var(--amber);}
+.prog-wrap{margin-top:8px;}
+.prog-lbl{display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;}
+.prog-track{height:7px;background:var(--gray-lt);border-radius:4px;overflow:hidden;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--green),#22c55e);border-radius:4px;transition:width .4s;}
+
+/* Controls */
+select,input[type=text]{
+  width:100%;padding:7px 10px;border:1.5px solid var(--gray-bd);border-radius:var(--radius);
+  font-family:'Inter',sans-serif;font-size:12px;color:var(--text);background:var(--surface);
+  appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 8px center;
+  margin-bottom:7px;transition:border-color .15s;}
+input[type=text]{background-image:none;margin-bottom:0;}
+select:focus,input[type=text]:focus{outline:none;border-color:var(--amber2);}
+.flbl{font-size:10px;font-weight:600;color:var(--text3);margin-bottom:3px;display:block;}
+
+/* Radius */
+.rad-row{display:flex;align-items:center;gap:8px;}
+input[type=range]{flex:1;accent-color:var(--amber2);border:none;background:none;padding:4px 0;cursor:pointer;}
+.rad-bdg{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;
+  background:var(--amber-pale);border:1px solid var(--amber2);color:var(--navy);
+  border-radius:5px;padding:3px 8px;min-width:50px;text-align:center;flex-shrink:0;}
+
+/* Oil pills */
+.oil-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}
+.opill{font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px;cursor:pointer;
+  border:1.5px solid transparent;transition:all .15s;white-space:nowrap;opacity:.7;}
+.opill:hover,.opill.active{opacity:1;transform:scale(1.04);}
+
+/* Breakdown */
+.brk-toggle{display:flex;gap:4px;margin-bottom:8px;}
+.btog{flex:1;padding:5px;border:1.5px solid var(--gray-bd);border-radius:6px;
+  background:var(--white);font-family:'Inter',sans-serif;font-size:11px;font-weight:600;
+  color:var(--text3);cursor:pointer;text-align:center;transition:all .15s;}
+.btog.active{background:var(--navy);color:#fff;border-color:var(--navy);}
+.brk-tbl{width:100%;border-collapse:collapse;font-size:11px;}
+.brk-tbl th{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+  color:var(--text3);padding:3px 4px;border-bottom:1px solid var(--gray-bd);text-align:left;}
+.brk-tbl td{padding:4px;border-bottom:1px solid var(--gray-lt);vertical-align:middle;}
+.brk-tbl tr:last-child td{border:none;}
+.pbar{height:4px;background:var(--gray-lt);border-radius:2px;margin-top:2px;overflow:hidden;}
+.pfill{height:100%;border-radius:2px;}
+
+/* Legend */
+.leg-item{display:flex;align-items:center;gap:7px;font-size:11px;margin-bottom:5px;}
+.ldot{width:12px;height:12px;border-radius:50%;border:2px solid #fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.2);flex-shrink:0;}
+.lsq{width:12px;height:12px;border-radius:3px;border:2px solid #f0a820;
+  box-shadow:0 1px 3px rgba(0,0,0,.2);flex-shrink:0;background:#0c1f3d;}
+
+/* MAP */
+.map-col{display:flex;flex-direction:column;min-width:0;}
+#map{flex:1;min-height:0;}
+
+/* RIGHT PANEL */
+.list-col{background:var(--white);border-left:1px solid var(--gray-bd);
+  display:flex;flex-direction:column;min-width:0;overflow:hidden;}
+.list-hdr{background:var(--navy);color:#fff;padding:10px 12px;font-size:11px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.06em;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;}
+.list-scroll{flex:1;overflow-y:auto;padding:8px;}
+.list-scroll::-webkit-scrollbar{width:3px;}
+.list-scroll::-webkit-scrollbar-thumb{background:var(--gray-bd);border-radius:3px;}
+
+/* Cards */
+.sc{border:1.5px solid var(--gray-bd);border-radius:var(--radius);padding:10px;
+  margin-bottom:6px;cursor:pointer;background:var(--white);transition:all .15s;}
+.sc:hover{border-color:var(--amber2);box-shadow:0 2px 8px rgba(212,144,10,.15);}
+.sc.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+.sc.active .sc-addr,.sc.active .sc-meta-row,.sc.active .sc-muni{color:rgba(255,255,255,.5);}
+.sc.active .dist-pill{background:var(--amber2);color:var(--navy);border-color:var(--amber2);}
+.sc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;margin-bottom:4px;}
+.sc-name{font-size:12px;font-weight:600;line-height:1.3;flex:1;}
+.dist-pill{font-family:'JetBrains Mono',monospace;font-size:10px;padding:2px 6px;
+  border-radius:4px;white-space:nowrap;flex-shrink:0;background:var(--gray-lt);
+  border:1px solid var(--gray-bd);color:var(--text2);}
+.sc-addr{font-size:10px;color:var(--text3);margin-bottom:4px;line-height:1.4;}
+.sc-meta-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px;}
+.ptag{font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;
+  background:var(--green-bg);color:var(--green);border:1px solid var(--green-bd);}
+.ntag{font-size:9px;font-weight:600;padding:1px 6px;border-radius:8px;
+  background:var(--gray-lt);color:var(--gray);border:1px solid var(--gray-bd);}
+.oil-tag{font-size:9px;display:inline-flex;align-items:center;gap:3px;color:var(--text3);}
+.odot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0;}
+.sc-muni{font-size:9px;color:var(--text3);}
+.empty{text-align:center;padding:32px 12px;color:var(--text3);}
+.empty svg{width:32px;height:32px;margin:0 auto 8px;display:block;opacity:.3;}
+.empty p{font-size:12px;}
+
+/* MOBILE */
+.mob-tabs{display:none;}
+@media(max-width:900px){
+  .main{grid-template-columns:1fr;}
+  .filters,.list-col{display:none;}
+  #map{height:55vw;min-height:260px;flex:none;}
+  .mob-tabs{display:flex;background:var(--navy2);border-bottom:1px solid var(--navy);}
+  .mtab{flex:1;padding:9px;border:none;background:transparent;color:rgba(255,255,255,.5);
+    font-family:'Inter',sans-serif;font-size:12px;font-weight:600;cursor:pointer;}
+  .mtab.active{color:var(--amber2);border-bottom:2px solid var(--amber2);}
+  .mp-show{display:flex!important;flex-direction:column;}
+}
+
+/* POPUP */
+.lpop .leaflet-popup-content-wrapper{
+  border-radius:10px;padding:0;overflow:hidden;font-family:'Inter',sans-serif;
+  box-shadow:0 6px 24px rgba(0,0,0,.22);border:none;}
+.lpop .leaflet-popup-content{margin:0;width:230px!important;}
+.pop-hd{padding:10px 12px 7px;border-bottom:1px solid var(--gray-lt);}
+.pop-nm{font-size:13px;font-weight:700;color:#0c1f3d;line-height:1.3;margin-bottom:3px;}
+.pop-ad{font-size:11px;color:var(--text3);line-height:1.4;}
+.pop-bd{padding:8px 12px;}
+.pop-r{display:flex;align-items:center;gap:6px;font-size:11px;margin-bottom:4px;}
+.pop-r:last-child{margin-bottom:0;}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="tb-logo">LTFRB<br>RFRO XII</div>
+  <div class="tb-div"></div>
+  <div>
+    <div class="tb-title">Region XII · Fuel Discount Program — Gas Station Finder</div>
+    <div class="tb-sub">₱10/Liter discount for accredited PUV drivers · DOE–LTFRB Region XII</div>
+  </div>
+  <div class="tb-badge">FDP v3.1</div>
+</div>
+
+<div class="mob-tabs" id="mobTabs">
+  <button class="mtab active" onclick="mTab('filters',this)">☰ Filters</button>
+  <button class="mtab" onclick="mTab('map',this)">⬛ Map</button>
+  <button class="mtab" onclick="mTab('list',this)">≡ Stations</button>
+</div>
+
+<div class="root"><div class="main">
+
+<!-- LEFT -->
+<div class="filters" id="pFilters">
+  <div class="fsec">
+    <div class="stats3">
+      <div class="stat"><div class="stat-n ng" id="stT">0</div><div class="stat-l">Shown</div></div>
+      <div class="stat"><div class="stat-n ng" id="stP">0</div><div class="stat-l">Active</div></div>
+      <div class="stat"><div class="stat-n nb" id="stN">0</div><div class="stat-l">Pending</div></div>
+    </div>
+    <div class="prog-wrap">
+      <div class="prog-lbl">
+        <span style="font-size:11px;color:var(--green);font-weight:600;">Participation rate</span>
+        <span id="stPct" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--green);font-weight:700;">0%</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="pFill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="fsec">
+    <div class="fsec-ttl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M6 12h12M10 18h4"/></svg>Filters</div>
+    <label class="flbl">Province</label>
+    <select id="sProv"><option value="">All Provinces</option></select>
+    <label class="flbl">Municipality</label>
+    <select id="sMuni"><option value="">All Municipalities</option></select>
+    <label class="flbl">LTFRB Route Code</label>
+    <select id="sRoute"><option value="">All Routes</option></select>
+    <label class="flbl">Status</label>
+    <select id="sStatus">
+      <option value="">All Stations</option>
+      <option value="Y">✅ Participating only</option>
+      <option value="N">⬜ Not yet active</option>
+    </select>
+    <label class="flbl" style="margin-top:2px;">Search name / address</label>
+    <input type="text" id="sSearch" placeholder="e.g. Petron, Koronadal…"/>
+  </div>
+
+  <div class="fsec">
+    <div class="fsec-ttl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="6"/><path d="M12 14v8M8 18h8"/></svg>Oil Company</div>
+    <div class="oil-pills" id="oilPills">
+      <div class="opill active" data-oil="" style="background:#0c1f3d;color:#fff;border-color:#0c1f3d;opacity:1;">All</div>
+      <div class="opill" data-oil="PETRON CORPORATION" style="background:#fde8ea;color:#e31837;border-color:#e31837;">Petron</div>
+      <div class="opill" data-oil="SHELL PILIPINAS CORPORATION" style="background:#fdeaea;color:#c0392b;border-color:#c0392b;">Shell</div>
+      <div class="opill" data-oil="SEAOIL PHILIPPINES, INC." style="background:#e0eeff;color:#005bab;border-color:#005bab;">SeaOil</div>
+      <div class="opill" data-oil="JETTI PETROLEUM" style="background:#fff3e0;color:#f77f00;border-color:#f77f00;">Jetti</div>
+      <div class="opill" data-oil="FLYING V" style="background:#e6f9ee;color:#009639;border-color:#009639;">Flying V</div>
+      <div class="opill" data-oil="INDEPENDENT" style="background:#f3f4f6;color:#6b7280;border-color:#9ca3af;">Indep.</div>
+    </div>
+  </div>
+
+  <div class="fsec">
+    <div class="fsec-ttl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>Radius from Koronadal City</div>
+    <div class="rad-row">
+      <input type="range" id="radSlider" min="5" max="200" value="200" step="5"/>
+      <div class="rad-bdg" id="radVal">200 km</div>
+    </div>
+    <div style="font-size:10px;color:var(--text3);margin-top:4px;">Dashed circle = search area on map</div>
+  </div>
+
+  <div class="fsec" style="flex:1;">
+    <div class="fsec-ttl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>Breakdown</div>
+    <div class="brk-toggle">
+      <button class="btog active" id="btProv" onclick="setBrk('province')">Province</button>
+      <button class="btog" id="btMuni" onclick="setBrk('municipality')">Municipality</button>
+    </div>
+    <table class="brk-tbl">
+      <thead><tr><th>Name</th><th>Part.</th><th>Total</th><th>%</th></tr></thead>
+      <tbody id="brkBody"></tbody>
+    </table>
+  </div>
+
+  <div class="fsec">
+    <div class="fsec-ttl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0112 2a8 8 0 018 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>Legend</div>
+    <div class="leg-item"><div class="ldot" style="background:#15803d;border-color:#bbf7d0;"></div><span><b>Green</b> — Participating, FDP active</span></div>
+    <div class="leg-item"><div class="ldot" style="background:#9ca3af;border-color:#e5e7eb;"></div><span><b>Gray</b> — On initial list, not yet active</span></div>
+    <div class="leg-item"><div class="lsq"></div><span><b>Navy square</b> — Koronadal City (reference)</span></div>
+    <div style="font-size:10px;color:var(--text3);margin-top:4px;line-height:1.5;">Marker border color = oil company brand<br>Larger dot = participating station</div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div class="map-col" id="pMap"><div id="map"></div></div>
+
+<!-- RIGHT -->
+<div class="list-col" id="pList">
+  <div class="list-hdr">
+    <span id="listHdr">Stations</span>
+    <span style="font-size:9px;font-weight:400;color:rgba(255,255,255,.45);">tap card → zoom map</span>
+  </div>
+  <div class="list-scroll" id="stList"></div>
+</div>
+
+</div></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const OIL={
+  "PETRON CORPORATION":{c:"#e31837",bg:"#fde8ea",lbl:"Petron"},
+  "SHELL PILIPINAS CORPORATION":{c:"#c0392b",bg:"#fdeaea",lbl:"Shell"},
+  "SEAOIL PHILIPPINES, INC.":{c:"#005bab",bg:"#e0eeff",lbl:"SeaOil"},
+  "JETTI PETROLEUM":{c:"#f77f00",bg:"#fff3e0",lbl:"Jetti"},
+  "FLYING V":{c:"#009639",bg:"#e6f9ee",lbl:"Flying V"},
+  "INDEPENDENT":{c:"#6b7280",bg:"#f3f4f6",lbl:"Indep."},
+};
+const oc=o=>(OIL[o]||{c:"#6b7280"}).c;
+const ol=o=>(OIL[o]||{lbl:o}).lbl;
+
+const ROUTES=[
+  {code:"22-04-0292A",lbl:"ALJODTSCO — CPM → PRK 7 Batomelong",denom:"MPUJ/EJEEP",munis:["GENERAL SANTOS CITY"]},
+  {code:"22-04-0300A",lbl:"APTARS — CPM → DARBCI (Route 8)",denom:"MPUJ",munis:["GENERAL SANTOS CITY"]},
+  {code:"21-02-0155",lbl:"MGTC — Maitum → General Santos via Kiamba-Maasim",denom:"UVE",munis:["GENERAL SANTOS CITY","MAASIM","KIAMBA"]},
+  {code:"17-12-0616",lbl:"NORTRANSCO — Tacurong → GenSan via Isulan-Sto.Niño-Surallah-Banga-Koronadal-Polomolok",denom:"UVE",munis:["TACURONG CITY","ISULAN","STO. NIÑO","SURALLAH","BANGA","KORONADAL CITY","POLOMOLOK","GENERAL SANTOS CITY"]},
+  {code:"21-06-0572",lbl:"NORTRANSCO — Norala → Tacurong via Kolambog-Isulan",denom:"FC",munis:["NORALA","ISULAN","TACURONG CITY"]},
+  {code:"21-02-0221",lbl:"MVTC — Mlang → Kidapawan via Kalaisan",denom:"UVE",munis:["M'LANG","KIDAPAWAN CITY"]},
+  {code:"21-02-0217",lbl:"MKATCO — Midsayap → Makilala via Kabacan-Kidapawan",denom:"UVE",munis:["MIDSAYAP","KABACAN","KIDAPAWAN CITY","MAKILALA"]},
+  {code:"21-01-0071",lbl:"AVTRANSCO — Arakan → Kidapawan via Antipas-Pres.Roxas",denom:"UVE",munis:["KIDAPAWAN CITY","PRESIDENT ROXAS","MAKILALA","ALEOSAN"]},
+  {code:"23-01-0019",lbl:"LUCKY STAR MPC — Cotabato → GenSan via Shariff Aguak-Isulan-Tacurong-Tantangan",denom:"UVE",munis:["ISULAN","TACURONG CITY","TANTANGAN","KORONADAL CITY","POLOMOLOK","GENERAL SANTOS CITY"]},
+  {code:"23-01-0039",lbl:"MAGEXTRANSCO — Cotabato → GenSan via Shariff Aguak-Isulan-Tacurong",denom:"UVE",munis:["ISULAN","TACURONG CITY","TANTANGAN","KORONADAL CITY","POLOMOLOK","GENERAL SANTOS CITY"]},
+  {code:"20-10-0844",lbl:"LATTRASCO — Lambayong → Isulan via Tacurong",denom:"FC",munis:["ISULAN","TACURONG CITY","ESPERANZA","LEBAK"]},
+  {code:"NC-PIGCAWAYAN",lbl:"Pigcawayan–Libungan–Midsayap–Carmen–Kabacan–Kidapawan Corridor",denom:"UVE",munis:["PIGCAWAYAN","LIBUNGAN","MIDSAYAP","CARMEN","KABACAN","KIDAPAWAN CITY"]},
+  {code:"SAR-COASTAL",lbl:"Sarangani Coastal — GenSan → Glan via Alabel-Maasim-Kiamba",denom:"UVE",munis:["GENERAL SANTOS CITY","ALABEL","MAASIM","KIAMBA","GLAN"]},
+  {code:"ALLAH-VALLEY",lbl:"Allah Valley — Koronadal → Lake Sebu via Surallah-T'boli-Norala",denom:"UVE/FC",munis:["KORONADAL CITY","SURALLAH","LAKE SEBU","T'BOLI","NORALA","BANGA"]},
+  {code:"KID-GENSAN-MAIN",lbl:"Kidapawan–GenSan Main Corridor (via Matalam-Mlang-Makilala-Koronadal)",denom:"UVE/PUB",munis:["KIDAPAWAN CITY","MATALAM","M'LANG","MAKILALA","NORALA","KORONADAL CITY","POLOMOLOK","GENERAL SANTOS CITY"]},
+];
+
+const S=[
+  {n:"Last Frontier Petroleum OPC",a:"Poblacion, Brgy. Calabanit, Glan, Sarangani Province",m:"GLAN",p:"SARANGANI",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:5.4714,lng:125.1969},
+  {n:"ATA Seaoil Gas Up and Service Center",a:"National Highway, Brgy. Amas, Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:7.0083,lng:125.0890},
+  {n:"Last Frontier Petroleum OPC",a:"L. Dacera Ave., Brgy. City Heights, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:6.1186,lng:125.1706},
+  {n:"South Oil Corporation",a:"Sitio Kalang, Brgy. Colongulo, Surallah, South Cotabato",m:"SURALLAH",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:6.3695,lng:124.7485},
+  {n:"North Star Gasoline Station",a:"National Highway, Poblacion, Lake Sebu, South Cotabato",m:"LAKE SEBU",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:6.1987,lng:124.5889},
+  {n:"Isulan ECT Construction and General Merchandise Inc.",a:"National Highway, Dukay, Esperanza, Sultan Kudarat",m:"ESPERANZA",p:"SULTAN KUDARAT",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:6.9135,lng:124.6490},
+  {n:"ATA Seaoil Gas Up and Service Center",a:"National Highway, Brgy. Poblacion, Makilala, North Cotabato",m:"MAKILALA",p:"NORTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:6.9630,lng:125.0942},
+  {n:"Serv Central, Inc. (Seaoil Filling Station)",a:"Quezon Avenue, Poblacion 8, Midsayap, North Cotabato",m:"MIDSAYAP",p:"NORTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:7.1869,lng:124.5439},
+  {n:"ATA Seaoil Gas Up and Service Center",a:"Corner National Hwy and Dagohoy St., Sangat, Mlang, North Cotabato",m:"M'LANG",p:"NORTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:6.9527,lng:124.8527},
+  {n:"Serv Central Inc.",a:"Purok Sampaguita, New Carmen, Tacurong City, Sultan Kudarat",m:"TACURONG CITY",p:"SULTAN KUDARAT",o:"SEAOIL PHILIPPINES, INC.",x:"Y",lat:6.6827,lng:124.6761},
+  {n:"Noel Petron Service Station",a:"National Highway, Kalawag II, Isulan, Sultan Kudarat",m:"ISULAN",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"Y",lat:6.6344,lng:124.5931},
+  {n:"Aligre Petron Station",a:"Purok San Jose, National Highway, Kalawag III, Isulan, Sultan Kudarat",m:"ISULAN",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"Y",lat:6.6444,lng:124.5931},
+  {n:"HRN Petron Station",a:"Magsaysay Ave., Cor. Alunan Highway, Tacurong City, Sultan Kudarat",m:"TACURONG CITY",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"Y",lat:6.6927,lng:124.6761},
+  {n:"Double V Petron Servicenter",a:"Quezon Blvd., Brgy. Poblacion, Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"PETRON CORPORATION",x:"Y",lat:7.0083,lng:125.0990},
+  {n:"Mount Matutum Petron Service Station, Inc.",a:"Corner Sampaguita St. and National Highway, Polomolok, South Cotabato",m:"POLOMOLOK",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"Y",lat:6.2164,lng:125.0933},
+  {n:"Alamada Petron Service Station",a:"National Highway, Kitacubong, Alamada, North Cotabato",m:"ALAMADA",p:"NORTH COTABATO",o:"PETRON CORPORATION",x:"Y",lat:7.1284,lng:124.8839},
+  {n:"Taliño Shell Station - Kabacan",a:"Rizal Avenue, Poblacion, Kabacan, North Cotabato",m:"KABACAN",p:"NORTH COTABATO",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:7.1036,lng:124.8258},
+  {n:"Taliño Shell Station - Carmen",a:"Sayre Highway, Poblacion, Carmen, North Cotabato",m:"CARMEN",p:"NORTH COTABATO",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:7.2038,lng:124.7892},
+  {n:"DJ Lagao Shell Station",a:"Quezon Boulevard corner Datu Icdang, Kidapawan City",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:7.0083,lng:125.0790},
+  {n:"RML Shell Station",a:"National Highway, San Pablo, Tacurong City, Sultan Kudarat",m:"TACURONG CITY",p:"SULTAN KUDARAT",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:6.6927,lng:124.6861},
+  {n:"Makar Shell Station",a:"National Highway, Calumpang, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:6.1186,lng:125.1756},
+  {n:"PA Fuel 118 Corporation",a:"A. Morrow St., Poblacion, Norala, South Cotabato",m:"NORALA",p:"SOUTH COTABATO",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:6.5327,lng:124.6673},
+  {n:"PA Gasoline Station",a:"General Santos Drive, Koronadal City, South Cotabato",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:6.5022,lng:124.8519},
+  {n:"Talino Shell Station - Lanao",a:"Lanao, Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:7.0183,lng:125.0990},
+  {n:"Taliño Shell Station - Carmen (2nd)",a:"Sayre Highway, Poblacion, Carmen, North Cotabato",m:"CARMEN",p:"NORTH COTABATO",o:"SHELL PILIPINAS CORPORATION",x:"Y",lat:7.2138,lng:124.7892},
+  {n:"Lebak Petron Service Station",a:"Bonifacio St., Molave I-A, Brgy Aurelio F. Frieres Sr., Lebak, Sultan Kudarat",m:"LEBAK",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"N",lat:5.9849,lng:125.6029},
+  {n:"Sychar Gas Station",a:"Sitio Maligaya, Brgy. Balindog, Kidapawan City",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.0083,lng:125.0850},
+  {n:"Delicana Petron Bulilit Refilling Station",a:"Purok Summer Snow, Brgy. Baras, Tacurong City, Sultan Kudarat",m:"TACURONG CITY",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"N",lat:6.6827,lng:124.6861},
+  {n:"Unlad Refueling Corporation",a:"Km. 114, Brgy. Binoligan, Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.0083,lng:125.1000},
+  {n:"JVC Gas Station OPC",a:"General Santos Drive, Sto. Niño (Bo.2), Koronadal City",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.5022,lng:124.8419},
+  {n:"Petron Corporation",a:"Purok Puting Bato, National Highway, Brgy. Calumpang, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.1186,lng:125.1283},
+  {n:"Dolefil Agrarian Reform Beneficiaries Cooperative",a:"Cannery Rd, Brgy. Cannery Site, Polomolok, South Cotabato",m:"POLOMOLOK",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.3742,lng:125.1725},
+  {n:"Last Frontier Petroleum OPC",a:"Cannery Road, Ligtas Subd., Brgy. Cannery Site, Polomolok",m:"POLOMOLOK",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.3742,lng:125.1625},
+  {n:"RD ELEPTICO GASOLINE STATION",a:"Prk. 48, Brgy. Colon, Maasim, Sarangani Province",m:"MAASIM",p:"SARANGANI",o:"INDEPENDENT",x:"N",lat:5.8688,lng:125.3994},
+  {n:"Danilo B. Pacomo Gasoline Station",a:"Mansanitas St. cor. P. Acharon Blvd., Brgy. Dadiangas South, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.1086,lng:125.1606},
+  {n:"Last Frontier Petroleum OPC",a:"Morales Ave., Brgy. GPS, Koronadal City, South Cotabato",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.5022,lng:124.8319},
+  {n:"Yna Lim Gasoline Station",a:"Brgy. Kinudalan, Lebak, Sultan Kudarat",m:"LEBAK",p:"SULTAN KUDARAT",o:"INDEPENDENT",x:"N",lat:5.9849,lng:125.5929},
+  {n:"Northoil Fuel Distribution Services",a:"Brgy. Kitacubong, Alamada, North Cotabato",m:"ALAMADA",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.1284,lng:124.8939},
+  {n:"Fast Stop",a:"National Highway, Brgy. Labangal, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.1186,lng:125.1506},
+  {n:"ROS Jetti Station",a:"J. Catolico Sr., Avenue, Barangay Lagao, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"JETTI PETROLEUM",x:"N",lat:6.1386,lng:125.1606},
+  {n:"ROS JETTI STATION",a:"Lot 197, Bugarin Street, Brgy. Lagao, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"JETTI PETROLEUM",x:"N",lat:6.1386,lng:125.1706},
+  {n:"Last Frontier OPC",a:"Brgy Lamba, Banga, South Cotabato",m:"BANGA",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.3960,lng:124.7797},
+  {n:"De White Katala, Inc.",a:"Purok 4-A, Brgy. Lanao, Kidapawan City",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.0083,lng:125.0990},
+  {n:"CECMPC-Bulilit Gasoline Station",a:"Barangay Manubuan, Matalam, North Cotabato",m:"MATALAM",p:"NORTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.8987,lng:124.8979},
+  {n:"Last Frontier Petroleum OPC",a:"Barangay New Cebu, President Roxas, North Cotabato",m:"PRESIDENT ROXAS",p:"NORTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:7.1584,lng:125.0584},
+  {n:"FRM Petron Station",a:"Purok Bulak, Brgy Paraiso, Koronadal City, South Cotabato",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.5022,lng:124.8319},
+  {n:"Meng Gas Station",a:"Brgy. Pedtubo, Pres. Quirino, Sultan Kudarat",m:"PRESIDENT QUIRINO",p:"SULTAN KUDARAT",o:"INDEPENDENT",x:"N",lat:6.8450,lng:124.6527},
+  {n:"Last Frontier Petroleum OPC",a:"Purok 3, Poblacion, Alabel, Sarangani Province",m:"ALABEL",p:"SARANGANI",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:5.9671,lng:125.0931},
+  {n:"Last Frontier Petroleum OPC",a:"Brgy. Poblacion, Maasim, Sarangani Province",m:"MAASIM",p:"SARANGANI",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:5.8688,lng:125.4094},
+  {n:"LAST FRONTIER PETROLEUM OPC",a:"Prk. Cadena de Amor, Brgy. Poblacion, Tantangan, South Cotabato",m:"TANTANGAN",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.5850,lng:124.9050},
+  {n:"Cannery Multipurpose Cooperative",a:"Tuazon St., Brgy. Poblacion, Polomolok, South Cotabato",m:"POLOMOLOK",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.2264,lng:125.0833},
+  {n:"CBS Petron Station",a:"Poblacion, Libungan, North Cotabato",m:"LIBUNGAN",p:"NORTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.8127,lng:124.7389},
+  {n:"Jang 264 Gasoline Service Station",a:"Sayre Highway, P-1, Poblacion, Carmen, North Cotabato",m:"CARMEN",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.2038,lng:124.7992},
+  {n:"Summer Fuel Station",a:"Alunan Highway, Poblacion, Tacurong City, Sultan Kudarat",m:"TACURONG CITY",p:"SULTAN KUDARAT",o:"INDEPENDENT",x:"N",lat:6.6927,lng:124.6661},
+  {n:"7C Petron Station",a:"National Highway Poblacion, Sto. Niño, South Cotabato",m:"STO. NIÑO",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.6572,lng:124.7863},
+  {n:"Uy Petron Bulilit Station",a:"Purok 10, Poblacion, Tupi, South Cotabato",m:"TUPI",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.3344,lng:124.9831},
+  {n:"Hatulan Enterprise",a:"015 National Highway, Poblacion, Tupi, South Cotabato",m:"TUPI",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.3244,lng:124.9831},
+  {n:"Petron Corporation",a:"National Hwy, Poblacion, Pres. Quirino, Sultan Kudarat",m:"PRESIDENT QUIRINO",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"N",lat:6.8450,lng:124.6627},
+  {n:"Petron Corporation",a:"National Highway, Poblacion, Tupi, South Cotabato",m:"TUPI",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.3344,lng:124.9931},
+  {n:"Johven Z. Orlino",a:"Poblacion, Alabel, Sarangani Province",m:"ALABEL",p:"SARANGANI",o:"INDEPENDENT",x:"N",lat:5.9671,lng:125.0831},
+  {n:"Serv Central, Inc.",a:"National Highway, Poblacion, Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:7.0083,lng:125.0790},
+  {n:"LNEMPCO Gas Station",a:"Poblacion, Libungan, North Cotabato",m:"LIBUNGAN",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.8127,lng:124.7289},
+  {n:"GAZZ UP, INC.",a:"Barangay Poblacion, Alabel, Sarangani",m:"ALABEL",p:"SARANGANI",o:"INDEPENDENT",x:"N",lat:5.9671,lng:125.1031},
+  {n:"HB Gasoline Station",a:"Brgy. Poblacion, Matalam, North Cotabato",m:"MATALAM",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.8987,lng:124.9079},
+  {n:"RDDJL Fuel Refilling Station",a:"National Highway, Poblacion, Matalam, North Cotabato",m:"MATALAM",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.8987,lng:124.8879},
+  {n:"Last Frontier Petroleum OPC",a:"Purok Rosas St., Poblacion Kiamba, Sarangani Province",m:"KIAMBA",p:"SARANGANI",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:5.9867,lng:125.1062},
+  {n:"Lebak Petron Service Station",a:"Poblacion 1, National Highway, Lebak, Sultan Kudarat",m:"LEBAK",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"N",lat:5.9949,lng:125.6029},
+  {n:"Viajero Fuel Station",a:"National Highway corner Adad Santos, Poblacion 2, Pigcawayan, North Cotabato",m:"PIGCAWAYAN",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.1090,lng:124.6890},
+  {n:"Lebak Petron Service Station",a:"Poblacion 3, Lebak, Sultan Kudarat",m:"LEBAK",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"N",lat:5.9949,lng:125.6129},
+  {n:"Lebak Petron Salaman Station",a:"Poblacion 3, Lebak, Sultan Kudarat",m:"LEBAK",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"N",lat:5.9949,lng:125.6229},
+  {n:"LMJ Gasoline Station",a:"Prk. Vanda, Poblacion 8, Midsayap, North Cotabato",m:"MIDSAYAP",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.1869,lng:124.5239},
+  {n:"MGC Express Quality Petroleum, Inc.",a:"Quezon Avenue, Poblacion 8, Midsayap, Cotabato",m:"MIDSAYAP",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.1869,lng:124.5339},
+  {n:"ATA Seaoil Gas Up and Service Center",a:"Quezon Boulevard, Poblacion Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:7.0083,lng:125.0890},
+  {n:"LaForteza Construction and Petroleum Products Trading",a:"National Highway, Poblacion Tantangan, South Cotabato",m:"TANTANGAN",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.5850,lng:124.8950},
+  {n:"TUPI Integrated Agricultural Cooperative",a:"Lower Tupi, Poblacion Tupi, South Cotabato",m:"TUPI",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.3244,lng:124.9731},
+  {n:"4A Flying V Station, Inc.",a:"National Highway, Brgy Saliao, Esperanza, Sultan Kudarat",m:"ESPERANZA",p:"SULTAN KUDARAT",o:"FLYING V",x:"N",lat:6.9135,lng:124.6390},
+  {n:"VGB Gasoline Station",a:"NLSA Road, Prk. Bayanihan, Brgy. San Isidro, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.1286,lng:125.1906},
+  {n:"Power Up Gas Station",a:"Barangay San Mateo, Aleosan, North Cotabato",m:"ALEOSAN",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.3155,lng:124.7677},
+  {n:"Four M Universal Fuels and Services Corporation",a:"National Highway, Brgy. Sinawal, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.0986,lng:125.1506},
+  {n:"Isulan ECT Construction and General Merchandise, Inc.",a:"Lot 60B, National Highway, Brgy. Sinawal, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.0986,lng:125.1406},
+  {n:"JPDC Gasoline Station",a:"National Highway, Brgy. South Manuangan, Pigkawayan, North Cotabato",m:"PIGCAWAYAN",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.1090,lng:124.6990},
+  {n:"Last Frontier Petroleum OPC",a:"Arellano St., Poticar Subd., Brgy. Sta. Cruz, Koronadal City",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.5022,lng:124.8619},
+  {n:"RMCI Rise Petroleum Corporation",a:"Purok Malipayon, Brgy. Sto. Niño, Koronadal City",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.5122,lng:124.8419},
+  {n:"Last Frontier Petroleum OPC",a:"SFI Compound Talisay Street, Barangay Tambler, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.0886,lng:125.1406},
+  {n:"Last Frontier Petroleum OPC",a:"General Santos Drive, Barangay Zone 3, Koronadal City",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.5122,lng:124.8519},
+  {n:"JCML Gas Station",a:"Prk. 13. Mabuhay Rd., Mabuhay, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.0986,lng:125.1606},
+  {n:"Life line Petron Station",a:"Purok 5, Lika, Mlang, North Cotabato",m:"M'LANG",p:"NORTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.9627,lng:124.8627},
+  {n:"3A Petron Hauz",a:"National Highway, Makilala, North Cotabato",m:"MAKILALA",p:"NORTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.9530,lng:125.1042},
+  {n:"Last Frontier Petroleum OPC",a:"Zone 18, Fil-Am Ave., Fatima, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.1386,lng:125.1706},
+  {n:"Elite Petrol Ventures Inc.",a:"L. Dacera Ave., Purok Mapailubon, San Isidro, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.1186,lng:125.1806},
+  {n:"Last Frontier Petroleum OPC",a:"Corner Laurel Ave., Manga St., Dadiangas North, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.1286,lng:125.1606},
+  {n:"Last Frontier Petroleum OPC",a:"NLSA Road, Bayanihan, San Isidro, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.1286,lng:125.1906},
+  {n:"ROS Jetti Station",a:"San Miguel St., Lagao, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"JETTI PETROLEUM",x:"N",lat:6.1386,lng:125.1806},
+  {n:"ROS Jetti Station",a:"Bulaong Ave., cor. Natl. Highway, Dadiangas North, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"JETTI PETROLEUM",x:"N",lat:6.1286,lng:125.1506},
+  {n:"Semco Business Ventures, Inc.",a:"National Highway, Carmen, Tacurong City, Sultan Kudarat",m:"TACURONG CITY",p:"SULTAN KUDARAT",o:"INDEPENDENT",x:"N",lat:6.6827,lng:124.6961},
+  {n:"RGG GASOLINE STATION",a:"Purok Sampaguita, New Isabela, Tacurong City, Sultan Kudarat",m:"TACURONG CITY",p:"SULTAN KUDARAT",o:"INDEPENDENT",x:"N",lat:6.6927,lng:124.6661},
+  {n:"ROS Jetti Station",a:"Lot 2, Blk. 25, City Employees Village, Fatima, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"JETTI PETROLEUM",x:"N",lat:6.1386,lng:125.1706},
+  {n:"ANP Fuel Refilling Station",a:"Rizal St., Pob., Libungan, Cotabato",m:"LIBUNGAN",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.8127,lng:124.7289},
+  {n:"Last Frontier Petroleum OPC",a:"P. Acharon Blvd., National Highway, Labangal, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.1086,lng:125.1506},
+  {n:"Petron Corporation",a:"Bulaong Ave., Cor. Daproza Avenue, Dadiangas North, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.1186,lng:125.1506},
+  {n:"Petron Corporation",a:"Allah Valley Drive, Libertad, Surallah, South Cotabato",m:"SURALLAH",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.3695,lng:124.7585},
+  {n:"Petron Corporation",a:"P. Acharon, Dadiangas South, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.1086,lng:125.1606},
+  {n:"Petron Corporation",a:"Crossing Curva, Zone 6, Libertad, Surallah, South Cotabato",m:"SURALLAH",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.3595,lng:124.7485},
+  {n:"Mi-mana Petron Gas Station, Inc.",a:"J. Catolico Sr. Ave., Santiago Blvd., Lagao, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.1386,lng:125.1806},
+  {n:"Alpinestar Petron Station",a:"National Highway Sibsib, Tulunan, North Cotabato",m:"TULUNAN",p:"NORTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.8827,lng:124.9027},
+  {n:"MHAKK Gas Service Station",a:"Purok Lugan 1, Tboli, South Cotabato",m:"T'BOLI",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.1194,lng:124.4789},
+  {n:"Jjireh Gasoline Station",a:"Jose Abad Santos St., Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.0083,lng:125.0690},
+  {n:"TBB Fuel Master Corporation",a:"Leon Llido St., Lagao, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.1386,lng:125.1706},
+  {n:"Adbil Petron Service Station",a:"National Highway, City Heights, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.1286,lng:125.1806},
+  {n:"FRM Petron Station",a:"G.P. Santos St. Pob., Norala, South Cotabato",m:"NORALA",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.5427,lng:124.6673},
+  {n:"Kare Petron Service Station",a:"Santiago Boulevard, corner J. Catolico Avenue, Lagao, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.1386,lng:125.1706},
+  {n:"Kare Petron Service Station",a:"J. Catolico Sr. Ave., Lagao, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.1386,lng:125.1806},
+  {n:"Alfreds Petron Station",a:"Allah Valley Drive, Zone 5, Libertad, Surallah",m:"SURALLAH",p:"SOUTH COTABATO",o:"PETRON CORPORATION",x:"N",lat:6.3695,lng:124.7385},
+  {n:"Petrocontinental and Energy Corporation",a:"Quezon Boulevard, Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.0083,lng:125.0690},
+  {n:"Big As Gasoline Station",a:"Morales Ave., Brgy. GPS, Koronadal City, South Cotabato",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.5022,lng:124.8219},
+  {n:"AFC 818 Gas Station",a:"Daang Maharlika Highway cor. Pendatun St., Brgy. Poblacion, Kidapawan City",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.0083,lng:125.0790},
+  {n:"AJS Gasoline Station",a:"Silway 8, Polomolok, South Cotabato",m:"POLOMOLOK",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.2264,lng:125.0633},
+  {n:"Rock Oil Gasoline Station",a:"National Highway, Kayaga, Kabacan, North Cotabato",m:"KABACAN",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.0936,lng:124.8258},
+  {n:"Rock Oil Gasoline Station",a:"National Highway, Osias, Kabacan, North Cotabato",m:"KABACAN",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.1136,lng:124.8258},
+  {n:"MRP Seaoil Filling Station",a:"National Highway, Ilaya, Glan, Sarangani Province",m:"GLAN",p:"SARANGANI",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:5.4714,lng:125.1869},
+  {n:"ATA Seaoil Gas Up and Service Center",a:"P-4, Lanao, Kidapawan City, Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:7.0083,lng:125.0990},
+  {n:"Coco Gas Station",a:"Canadian Rose St., National Highway, Pob., Kiamba, Sarangani Province",m:"KIAMBA",p:"SARANGANI",o:"INDEPENDENT",x:"N",lat:5.9867,lng:125.0962},
+  {n:"SPEEDSTOP GASOLINE STATION",a:"National Highway, Katangawan, General Santos City",m:"GENERAL SANTOS CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.1286,lng:125.1606},
+  {n:"IEB Gas Station",a:"P-3, Binoligan, Kidapawan City, North Cotabato",m:"KIDAPAWAN CITY",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:7.0083,lng:125.1090},
+  {n:"DBLSB Agrivet Supplies, Inc.",a:"National Highway, Dansuli, Isulan, Sultan Kudarat",m:"ISULAN",p:"SULTAN KUDARAT",o:"INDEPENDENT",x:"N",lat:6.6344,lng:124.5831},
+  {n:"UPPER VALLEY MULTI-PURPOSE COOPERATIVE",a:"Prk. Tagumpay, Veterans, Surallah, South Cotabato",m:"SURALLAH",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.3795,lng:124.7385},
+  {n:"RMCEI Gasoline Station",a:"National Highway, Prk. Adlawan, Bgry. Zone III, Koronadal City",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.5022,lng:124.8619},
+  {n:"Mariners Fuel Station",a:"Purok Dancing Lady, Patulangon, Malasila, Makilala, North Cotabato",m:"MAKILALA",p:"NORTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.9530,lng:125.1142},
+  {n:"Servoil Fuel Station",a:"General Paulino Santos Drive, Koronadal City, South Cotabato",m:"KORONADAL CITY",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.5022,lng:124.8319},
+  {n:"Last Frontier Petroleum OPC",a:"National Highway Crossing Dagoc Poblacion, Polomolok, South Cotabato",m:"POLOMOLOK",p:"SOUTH COTABATO",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.2164,lng:125.0733},
+  {n:"Last Frontier Petroleum OPC",a:"National Highway, Kalawag II, Isulan, Sultan Kudarat",m:"ISULAN",p:"SULTAN KUDARAT",o:"SEAOIL PHILIPPINES, INC.",x:"N",lat:6.6344,lng:124.5831},
+  {n:"Danilo B. Pacomo Gasoline Station",a:"Cannery Rd., Prk. San Miguel, Brgy. Poblacion, Polomolok",m:"POLOMOLOK",p:"SOUTH COTABATO",o:"INDEPENDENT",x:"N",lat:6.2264,lng:125.0733},
+  {n:"Catequista Petron Gas Station",a:"Prk. Katipunan, Poblacion, Esperanza, Sultan Kudarat",m:"ESPERANZA",p:"SULTAN KUDARAT",o:"PETRON CORPORATION",x:"N",lat:6.9235,lng:124.6390},
+];
+
+const KOR={lat:6.5022,lng:124.8419};
+function hvs(a,b,c,d){const R=6371,r=Math.PI/180,dL=(c-a)*r,dn=(d-b)*r,e=Math.sin(dL/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dn/2)**2;return+(R*2*Math.atan2(Math.sqrt(e),Math.sqrt(1-e))).toFixed(1);}
+
+const map=L.map('map',{center:[6.6,124.85],zoom:9});
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:18}).addTo(map);
+const refIco=L.divIcon({className:'',html:`<div style="width:14px;height:14px;border-radius:3px;background:#0c1f3d;border:2.5px solid #f0a820;box-shadow:0 1px 5px rgba(0,0,0,.4);"></div>`,iconSize:[14,14],iconAnchor:[7,7],popupAnchor:[0,-9]});
+L.marker([KOR.lat,KOR.lng],{icon:refIco}).bindPopup('<b style="font-family:Inter,sans-serif;font-size:13px;">Koronadal City</b><br><small>LTFRB RFRO XII Reference Point</small>').addTo(map);
+
+let mkrs=[],radC=null,aOil='',bMode='province';
+
+function mkIco(s){
+  const fill=s.x==='Y'?'#15803d':'#9ca3af';
+  const rim=oc(s.o);
+  const sz=s.x==='Y'?14:11;
+  return L.divIcon({className:'',html:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${fill};border:2.5px solid ${rim};box-shadow:0 1px 4px rgba(0,0,0,.25);"></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2],popupAnchor:[0,-8]});
+}
+
+[...new Set(S.map(s=>s.p))].sort().forEach(p=>document.getElementById('sProv').insertAdjacentHTML('beforeend',`<option value="${p}">${p}</option>`));
+ROUTES.forEach(r=>document.getElementById('sRoute').insertAdjacentHTML('beforeend',`<option value="${r.code}">[${r.code}] ${r.lbl}</option>`));
+
+document.getElementById('sProv').addEventListener('change',()=>{
+  const pv=document.getElementById('sProv').value;
+  const ms=[...new Set(S.filter(s=>!pv||s.p===pv).map(s=>s.m))].sort();
+  const sel=document.getElementById('sMuni');
+  sel.innerHTML='<option value="">All Municipalities</option>';
+  ms.forEach(m=>sel.insertAdjacentHTML('beforeend',`<option value="${m}">${m}</option>`));
+  go();
+});
+['sMuni','sRoute','sStatus'].forEach(id=>document.getElementById(id).addEventListener('change',go));
+document.getElementById('sSearch').addEventListener('input',go);
+document.getElementById('radSlider').addEventListener('input',e=>{document.getElementById('radVal').textContent=e.target.value+' km';go();});
+document.getElementById('oilPills').addEventListener('click',e=>{
+  const p=e.target.closest('.opill');if(!p)return;
+  document.querySelectorAll('.opill').forEach(q=>{q.classList.remove('active');q.style.opacity='.7';});
+  aOil=p.dataset.oil;p.classList.add('active');p.style.opacity='1';go();
+});
+
+function go(){
+  const pv=document.getElementById('sProv').value,mu=document.getElementById('sMuni').value,
+    rc=document.getElementById('sRoute').value,st=document.getElementById('sStatus').value,
+    sr=document.getElementById('sSearch').value.toLowerCase(),rad=+document.getElementById('radSlider').value;
+  let rm=null;if(rc){const r=ROUTES.find(r=>r.code===rc);if(r)rm=r.munis;}
+  let res=S.map(s=>({...s,dist:hvs(KOR.lat,KOR.lng,s.lat,s.lng)})).filter(s=>{
+    if(pv&&s.p!==pv)return false;if(mu&&s.m!==mu)return false;
+    if(rm&&!rm.includes(s.m))return false;if(st&&s.x!==st)return false;
+    if(aOil&&s.o!==aOil)return false;
+    if(sr&&!s.n.toLowerCase().includes(sr)&&!s.a.toLowerCase().includes(sr))return false;
+    return s.dist<=rad;
+  }).sort((a,b)=>b.x.localeCompare(a.x)||a.dist-b.dist);
+  rStats(res);rBrk(res);rMkrs(res,rad);rList(res);
+}
+
+function rStats(r){
+  const t=r.length,p=r.filter(s=>s.x==='Y').length,n=t-p,pct=t?Math.round(p/t*100):0;
+  document.getElementById('stT').textContent=t;document.getElementById('stP').textContent=p;
+  document.getElementById('stN').textContent=n;document.getElementById('stPct').textContent=pct+'%';
+  document.getElementById('pFill').style.width=pct+'%';
+  document.getElementById('listHdr').textContent=`${t} station${t!==1?'s':''} · ${p} active`;
+}
+
+function rBrk(r){
+  const k=bMode==='province'?'p':'m',mp={};
+  r.forEach(s=>{if(!mp[s[k]])mp[s[k]]={part:0,total:0};mp[s[k]].total++;if(s.x==='Y')mp[s[k]].part++;});
+  const tb=document.getElementById('brkBody');tb.innerHTML='';
+  Object.entries(mp).sort((a,b)=>b[1].part-a[1].part).forEach(([nm,d])=>{
+    const pct=Math.round(d.part/d.total*100),bc=pct>=50?'#15803d':pct>=20?'#f0a820':'#e31837';
+    tb.insertAdjacentHTML('beforeend',`<tr>
+      <td style="font-weight:500;max-width:85px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${nm}">${nm}</td>
+      <td style="color:#15803d;font-weight:700;">${d.part}</td><td>${d.total}</td>
+      <td><span style="font-size:10px;font-weight:700;color:${bc};">${pct}%</span>
+      <div class="pbar"><div class="pfill" style="width:${pct}%;background:${bc};"></div></div></td>
+    </tr>`);
+  });
+  if(!tb.innerHTML)tb.innerHTML='<tr><td colspan="4" style="text-align:center;color:#9ca3af;padding:8px;font-size:11px;">No data</td></tr>';
+}
+
+function rMkrs(res,rad){
+  mkrs.forEach(m=>map.removeLayer(m));mkrs=[];
+  if(radC){map.removeLayer(radC);radC=null;}
+  if(rad<200)radC=L.circle([KOR.lat,KOR.lng],{radius:rad*1000,color:'#f0a820',weight:1.5,dashArray:'6,5',fillOpacity:.03,fillColor:'#f0a820'}).addTo(map);
+  res.forEach((s,i)=>{
+    const ocolor=oc(s.o),olabel=ol(s.o);
+    const stag=s.x==='Y'
+      ?`<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:8px;background:#dcfce7;color:#15803d;border:1px solid #86efac;">✅ Participating</span>`
+      :`<span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:8px;background:#f3f4f6;color:#6b7280;border:1px solid #d1d5db;">⬜ Not yet active</span>`;
+    const pop=`<div class="pop-hd"><div class="pop-nm">${s.n}</div><div class="pop-ad">${s.a}</div></div>
+      <div class="pop-bd">
+        <div class="pop-r">${stag}</div>
+        <div class="pop-r"><span style="width:8px;height:8px;border-radius:50%;background:${ocolor};display:inline-block;flex-shrink:0;"></span>
+          <span style="font-size:11px;color:#374151;">${olabel}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;background:#f3f4f6;padding:1px 5px;border-radius:3px;margin-left:auto;">${s.dist} km</span>
+        </div>
+        <div class="pop-r" style="font-size:10px;color:#6b7280;">📍 ${s.m}, ${s.p}</div>
+      </div>`;
+    const mk=L.marker([s.lat,s.lng],{icon:mkIco(s)}).bindPopup(pop,{className:'lpop'}).addTo(map);
+    mk.on('click',()=>hlCard(i));mkrs.push(mk);
+  });
+}
+
+function rList(res){
+  const list=document.getElementById('stList');
+  if(!res.length){list.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><p>No stations match.<br>Adjust filters or increase radius.</p></div>`;return;}
+  list.innerHTML=res.map((s,i)=>`
+    <div class="sc" data-i="${i}" onclick="focSt(${i},${s.lat},${s.lng})">
+      <div class="sc-top"><div class="sc-name">${s.n}</div><div class="dist-pill">${s.dist}km</div></div>
+      <div class="sc-addr">${s.a}</div>
+      <div class="sc-meta-row">
+        ${s.x==='Y'?'<span class="ptag">✅ Active</span>':'<span class="ntag">⬜ Pending</span>'}
+        <span class="oil-tag"><span class="odot" style="background:${oc(s.o)};"></span>${ol(s.o)}</span>
+      </div>
+      <div class="sc-muni">📍 ${s.m} · ${s.p}</div>
+    </div>`).join('');
+}
+
+function focSt(i,lat,lng){
+  document.querySelectorAll('.sc').forEach(c=>c.classList.remove('active'));
+  const c=document.querySelector(`.sc[data-i="${i}"]`);
+  if(c){c.classList.add('active');c.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  map.setView([lat,lng],15,{animate:true});if(mkrs[i])mkrs[i].openPopup();
+}
+function hlCard(i){
+  document.querySelectorAll('.sc').forEach(c=>c.classList.remove('active'));
+  const c=document.querySelector(`.sc[data-i="${i}"]`);
+  if(c){c.classList.add('active');c.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+function setBrk(m){
+  bMode=m;
+  document.getElementById('btProv').classList.toggle('active',m==='province');
+  document.getElementById('btMuni').classList.toggle('active',m==='municipality');
+  go();
+}
+function mTab(panel,el){
+  document.querySelectorAll('.mtab').forEach(t=>t.classList.remove('active'));el.classList.add('active');
+  document.getElementById('pFilters').style.display=panel==='filters'?'flex':'none';
+  document.getElementById('pMap').style.display=panel==='map'?'flex':'none';
+  document.getElementById('pList').style.display=panel==='list'?'flex':'none';
+  if(panel==='map')setTimeout(()=>map.invalidateSize(),100);
+}
+window.focSt=focSt;window.setBrk=setBrk;window.mTab=mTab;
+window.addEventListener('load',go);
+window.addEventListener('resize',()=>map.invalidateSize());
+</script>
+</body>
+</html>
